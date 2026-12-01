@@ -543,6 +543,24 @@ pub fn run_action<R: Runtime>(app: &AppHandle<R>, action: CaptureAction) {
     match plan {
         CapturePlan::Select(request) => {
             let mut overlay = lock(&state.overlay);
+            if let Some(stale) =
+                overlay.recover_revealed_session_if_no_windows_are_visible(|label| {
+                    app.get_webview_window(label)
+                        .is_some_and(|window| window.is_visible().unwrap_or(false))
+                })
+            {
+                let close_detail =
+                    overlay::close_overlays(app, &stale.labels, stale.active_label.as_deref())
+                        .err()
+                        .map_or_else(String::new, |error| format!(" ({error})"));
+                state.record(
+                    EventLevel::Warning,
+                    format!(
+                        "recovered an orphaned overlay session before starting {}{close_detail}",
+                        action.label()
+                    ),
+                );
+            }
             let result = overlay::start_overlay_session(
                 &mut overlay,
                 request,

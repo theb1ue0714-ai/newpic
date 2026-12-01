@@ -553,6 +553,51 @@ fn unready_overlay_session_expires_and_allows_the_next_f7() {
 }
 
 #[test]
+fn revealed_session_with_no_visible_windows_is_recovered_before_the_next_f7() {
+    let displays = vec![test_display("main", 0, 0, 1920, 1080, 1.0, true)];
+    let mut coordinator = OverlayCoordinator::new();
+    let session = coordinator
+        .start_selection_with_displays(request(CaptureAction::Region, None), displays.clone())
+        .unwrap();
+    let label = format!("overlay-{session}-0");
+    assert!(coordinator.mark_overlay_ready(&label).unwrap());
+
+    let recovered = coordinator
+        .recover_revealed_session_if_no_windows_are_visible(|_| false)
+        .expect("an orphaned revealed session must be recovered");
+
+    assert_eq!(recovered.labels, [label]);
+    assert!(!coordinator.is_active());
+    coordinator
+        .start_selection_with_displays(request(CaptureAction::Region, None), displays)
+        .unwrap();
+}
+
+#[test]
+fn revealed_session_is_preserved_while_any_overlay_window_is_visible() {
+    let displays = vec![
+        test_display("left", -1280, 0, 1280, 1024, 1.0, false),
+        test_display("main", 0, 0, 1920, 1080, 1.0, true),
+    ];
+    let mut coordinator = OverlayCoordinator::new();
+    let session = coordinator
+        .start_selection_with_displays(request(CaptureAction::Region, None), displays)
+        .unwrap();
+    for index in 0..2 {
+        coordinator
+            .mark_overlay_ready(&format!("overlay-{session}-{index}"))
+            .unwrap();
+    }
+
+    let recovered = coordinator.recover_revealed_session_if_no_windows_are_visible(|label| {
+        label == format!("overlay-{session}-1")
+    });
+
+    assert!(recovered.is_none());
+    assert!(coordinator.is_active());
+}
+
+#[test]
 fn selection_session_keeps_one_display_snapshot_and_cancels_on_open_failure() {
     let original = vec![
         test_display("left", -1280, 0, 1280, 1024, 1.25, false),

@@ -175,6 +175,29 @@ impl OverlayCoordinator {
         Some(expired)
     }
 
+    /// Recovers a session that crossed the ready barrier but lost every
+    /// native window afterwards. Without this reconciliation, one WebView2 or
+    /// DWM window failure leaves the coordinator active forever and every
+    /// later F7 is rejected as a concurrent selection.
+    pub fn recover_revealed_session_if_no_windows_are_visible(
+        &mut self,
+        mut is_visible: impl FnMut(&str) -> bool,
+    ) -> Option<ExpiredOverlaySession> {
+        if !self.overlay_revealed {
+            return None;
+        }
+        let labels = self.overlay_labels();
+        if labels.iter().any(|label| is_visible(label)) {
+            return None;
+        }
+        let expired = ExpiredOverlaySession {
+            labels,
+            active_label: self.active_overlay_label(),
+        };
+        self.cancel();
+        Some(expired)
+    }
+
     pub fn cancel(&mut self) {
         self.active_request = None;
         self.active_displays.clear();
