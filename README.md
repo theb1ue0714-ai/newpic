@@ -65,8 +65,12 @@ bash scripts/verify-default-preset.sh
 ```
 
 GitHub CI repeats the checks on current Ubuntu, Windows, and macOS runners.
-The installer workflow produces clearly labeled unsigned development bundles
-only on manual dispatch or `v*` tags.
+The installer workflow runs only on manual dispatch or `v*` tags. Windows and
+Linux artifacts are unsigned development builds. macOS artifacts carry an
+ad-hoc signature so Apple Silicon can validate the app bundle, but they are not
+Developer ID signed or notarized and macOS still requires explicit approval in
+**System Settings → Privacy & Security** before first launch. See
+[Signing and notarization](docs/release/signing.md) for the exact limitation.
 
 ## Privacy
 

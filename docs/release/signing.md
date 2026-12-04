@@ -1,6 +1,10 @@
 # Signing and Notarization
 
-CI produces **unsigned development builds only**. They are for testing and must not be presented as public releases.
+CI produces **development builds only**. Windows and Linux artifacts are
+unsigned. macOS artifacts use Tauri's ad-hoc identity (`-`) and CI rejects the
+bundle unless `codesign --verify --deep --strict` succeeds. Ad-hoc signing fixes
+the invalid completely-unsigned bundle previously published in `v0.1.3`, but
+it does not identify a trusted publisher and is not notarization.
 
 ## Windows
 
@@ -9,6 +13,12 @@ Public MSI/NSIS distribution requires a publisher-controlled code-signing certif
 ## macOS
 
 Public DMG/app distribution requires an Apple Developer ID Application identity, a publisher-controlled keychain certificate, Apple notarization credentials, hardened runtime signing, notarization submission, and stapling. Verify both `codesign` and Gatekeeper on a clean machine.
+
+Until those credentials are available, a tester must copy `NewPic.app` from the
+DMG to Applications, try to open it once, then open **System Settings → Privacy
+& Security** and choose **Open Anyway** for NewPic. On current macOS versions,
+Control-clicking the app is not a reliable replacement for this Settings flow.
+Never recommend disabling Gatekeeper globally or removing quarantine metadata.
 
 ## Release gate
 

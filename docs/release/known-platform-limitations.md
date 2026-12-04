@@ -14,6 +14,10 @@ Native capture and shortcuts are expected, but mixed-DPI coordinate behavior var
 ## macOS
 
 Screen Recording permission is requested by the operating system. Active-window discovery can also require Accessibility permission. Bare F7–F10 may require `Fn` or enabling standard function keys.
+Development DMGs are ad-hoc signed but not Developer ID signed or notarized.
+Their first launch therefore requires explicit approval in **System Settings →
+Privacy & Security**. A normal one-step external distribution requires the
+publisher's Apple Developer ID certificate and notarization credentials.
 
 ## Windows
 
