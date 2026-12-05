@@ -110,21 +110,36 @@ pub fn get_overlay_info<R: Runtime>(
     window: WebviewWindow<R>,
     state: State<'_, AppState>,
 ) -> Result<OverlayInfo, CommandError> {
-    let coordinator = lock(&state.overlay);
-    let request = coordinator
-        .active_request()
-        .cloned()
-        .ok_or_else(|| CommandError::new("no active selection request"))?;
-    let session_id = coordinator
-        .active_session_id()
-        .ok_or_else(|| CommandError::new("no active overlay session"))?;
-    overlay::overlay_info_for_label(
-        window.label(),
-        session_id,
-        &request,
-        coordinator.active_displays(),
-    )
-    .map_err(CommandError::new)
+    let (request, session_id, displays) = {
+        let coordinator = lock(&state.overlay);
+        (
+            coordinator
+                .active_request()
+                .cloned()
+                .ok_or_else(|| CommandError::new("no active selection request"))?,
+            coordinator
+                .active_session_id()
+                .ok_or_else(|| CommandError::new("no active overlay session"))?,
+            coordinator.active_displays().to_vec(),
+        )
+    };
+    let mut info = overlay::overlay_info_for_label(window.label(), session_id, &request, &displays)
+        .map_err(CommandError::new)?;
+    if request.mode == SelectionMode::FreeRegion && state.settings().boundary_assist.enabled {
+        let info_bounds = PhysicalRect::try_from(info.display_bounds).map_err(CommandError::new)?;
+        if let Some(display) = displays
+            .iter()
+            .find(|display| display.bounds() == info_bounds)
+        {
+            info.snap_candidates = state
+                .boundary_candidates_for_display(session_id, display)
+                .into_iter()
+                .map(|candidate| candidate.rect().into())
+                .collect();
+            info.snap_enabled = !info.snap_candidates.is_empty();
+        }
+    }
+    Ok(info)
 }
 
 #[tauri::command]

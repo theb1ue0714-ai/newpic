@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "autostart": true,
+  "run_in_tray": true,
+  "success_notifications": true,
+  "language": "korean",
+  "include_pointer": false,
+  "open_editor_after_capture": false,
+  "check_updates": false,
+  "save": {"enabled": true, "directory": "downloads_new_pic", "format": "png", "jpeg_quality": 90},
+  "naming": {"pattern": "%c", "minimum_width": 3},
+  "clipboard": {"enabled": true},
+  "fixed_region": {"width": 800, "height": 600},
+  "saved_fixed_region": null,
+  "hotkeys": {"region": "F7", "repeat_region": "F8", "fixed_region": "F9", "active_window": "F10"}
+}

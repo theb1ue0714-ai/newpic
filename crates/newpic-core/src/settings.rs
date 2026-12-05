@@ -9,7 +9,7 @@ use newpic_platform::geometry::SavedFixedRegion;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 const MAX_SOURCE_CHANGES: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +20,7 @@ pub struct Settings {
     pub success_notifications: bool,
     pub language: Language,
     pub include_pointer: bool,
+    pub boundary_assist: BoundaryAssistSettings,
     pub open_editor_after_capture: bool,
     pub check_updates: bool,
     pub save: SaveSettings,
@@ -39,6 +40,7 @@ impl Default for Settings {
             success_notifications: true,
             language: Language::Korean,
             include_pointer: false,
+            boundary_assist: BoundaryAssistSettings::default(),
             open_editor_after_capture: false,
             check_updates: false,
             save: SaveSettings::default(),
@@ -48,6 +50,17 @@ impl Default for Settings {
             saved_fixed_region: None,
             hotkeys: Hotkeys::default(),
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoundaryAssistSettings {
+    pub enabled: bool,
+}
+
+impl Default for BoundaryAssistSettings {
+    fn default() -> Self {
+        Self { enabled: true }
     }
 }
 
@@ -415,6 +428,24 @@ struct SchemaOneSettings {
     hotkeys: Hotkeys,
 }
 
+#[derive(Deserialize)]
+struct SchemaTwoSettings {
+    schema_version: u32,
+    autostart: bool,
+    run_in_tray: bool,
+    success_notifications: bool,
+    language: Language,
+    include_pointer: bool,
+    open_editor_after_capture: bool,
+    check_updates: bool,
+    save: SaveSettings,
+    naming: NamingSettings,
+    clipboard: ClipboardSettings,
+    fixed_region: Size,
+    saved_fixed_region: Option<SavedFixedRegion>,
+    hotkeys: Hotkeys,
+}
+
 pub fn migrate_json(json: &str) -> Result<Settings, SettingsMigrationError> {
     decode_json(json).map(|decoded| decoded.settings)
 }
@@ -429,11 +460,33 @@ fn decode_json(json: &str) -> Result<DecodedSettings, SettingsMigrationError> {
     let (settings, migrated) = match envelope.schema_version {
         0 => (migrate_schema_zero(serde_json::from_str(json)?), true),
         1 => (migrate_schema_one(serde_json::from_str(json)?), true),
-        2 => (serde_json::from_str(json)?, false),
+        2 => (migrate_schema_two(serde_json::from_str(json)?), true),
+        3 => (serde_json::from_str(json)?, false),
         version => return Err(SettingsMigrationError::UnsupportedSchema(version)),
     };
     settings.validate()?;
     Ok(DecodedSettings { settings, migrated })
+}
+
+fn migrate_schema_two(old: SchemaTwoSettings) -> Settings {
+    debug_assert_eq!(old.schema_version, 2);
+    Settings {
+        schema_version: CURRENT_SCHEMA_VERSION,
+        autostart: old.autostart,
+        run_in_tray: old.run_in_tray,
+        success_notifications: old.success_notifications,
+        language: old.language,
+        include_pointer: old.include_pointer,
+        boundary_assist: BoundaryAssistSettings::default(),
+        open_editor_after_capture: old.open_editor_after_capture,
+        check_updates: old.check_updates,
+        save: old.save,
+        naming: old.naming,
+        clipboard: old.clipboard,
+        fixed_region: old.fixed_region,
+        saved_fixed_region: old.saved_fixed_region,
+        hotkeys: old.hotkeys,
+    }
 }
 
 fn migrate_schema_one(old: SchemaOneSettings) -> Settings {
@@ -445,6 +498,7 @@ fn migrate_schema_one(old: SchemaOneSettings) -> Settings {
         success_notifications: old.success_notifications,
         language: old.language,
         include_pointer: old.include_pointer,
+        boundary_assist: BoundaryAssistSettings::default(),
         open_editor_after_capture: old.open_editor_after_capture,
         check_updates: old.check_updates,
         save: old.save,

@@ -14,6 +14,10 @@ Record the artifact SHA-256, tester, date, operating-system version, desktop ses
 - [ ] Clean installation succeeds and first launch applies the approved preset.
 - [ ] Upgrade from the previous supported version preserves settings and captures.
 - [ ] F7 selects and captures a region; Escape cancels without changing the last region.
+- [ ] F7 Smart Boundary Assist previews a nearby block, selects it on click/short drag, and snaps all four edges only within the documented threshold.
+- [ ] Holding Alt during F7 shows and completes the exact raw rectangle; disabling Smart Boundary Assist produces the same raw behavior.
+- [ ] Nested, adjacent, low-contrast, image-like, and empty areas choose candidates deterministically or fall back without delaying or breaking F7.
+- [ ] Smart Boundary Assist preserves physical coordinates on 100%, 125%, 150%, mixed-DPI, and negative-origin display layouts.
 - [ ] F8 repeats the last valid region and falls back to selection when invalid.
 - [ ] On first use, F9 shows an 800×600 rectangle centered on the primary display; 800×600 is only the initial default, not a permanently fixed size.
 - [ ] Dragging inside the F9 rectangle moves it while preserving the pointer offset; pointer movement without a drag leaves it unchanged.
@@ -25,6 +29,7 @@ Record the artifact SHA-256, tester, date, operating-system version, desktop ses
 - [ ] Removing the saved display moves F9 inside the current primary display, preserving its saved size when it fits and reducing it only when required.
 - [ ] Changing the saved display's scale, resolution, or orientation safely revalidates F9 on the current primary display and shows the actual dimensions before Enter.
 - [ ] F8 and F9 histories remain separate: completing F9 does not replace the F8 last region, and completing F7/F8 does not replace the saved F9 rectangle.
+- [ ] F8 repeats the final completed F7 rectangle, whether it was snapped or raw, while F9 history remains unchanged.
 - [ ] F10 captures the active-window content or clearly reports the documented fallback.
 - [ ] Saved PNG pixels and clipboard pixels are identical.
 - [ ] Sequence names do not overwrite existing files and begin with `001.png` on an empty destination.

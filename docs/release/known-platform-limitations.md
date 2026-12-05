@@ -1,5 +1,12 @@
 # Known Platform Limitations
 
+## Smart Boundary Assist
+
+- Windows is the first runtime acceptance target. The detector is platform-neutral, but macOS and X11 remain pending until interactive native checks are recorded.
+- Wayland compositors may own display selection through the portal and reject a specific pre-overlay display snapshot. In that case F7 continues without boundary assistance.
+- Low-contrast, photographic, animated, translucent, or borderless content may produce no candidate. This is a normal fallback, not a capture failure.
+- Holding Alt or disabling the Capture setting always preserves the exact raw drag rectangle.
+
 ## Linux Wayland
 
 - XDG Desktop Portal may require a user chooser for each capture and can prevent unattended repeat capture.

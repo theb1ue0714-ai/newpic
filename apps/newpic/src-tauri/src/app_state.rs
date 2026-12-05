@@ -1,10 +1,12 @@
 //! Shared application state and the Tauri-independent capture flow.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{Datelike, Local, Timelike};
+use newpic_core::boundary::{detect_rectangular_boundaries, BoundaryDetectionConfig};
 use newpic_core::image_output::{ImageEncoding, JpegQuality};
 use newpic_core::naming::{NameAllocator, NamingContext};
 use newpic_core::pipeline::{
@@ -19,7 +21,9 @@ use newpic_platform::capture::{
     CaptureOptions, CaptureProvider, CaptureRequest, CaptureSource, CapturedImage,
 };
 use newpic_platform::clipboard::ImageClipboard;
-use newpic_platform::geometry::{Display, GeometryError, PhysicalRect, PhysicalSize};
+use newpic_platform::geometry::{
+    BoundaryCandidate, Display, GeometryError, PhysicalRect, PhysicalSize,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::autostart::AutostartStatus;
@@ -31,6 +35,7 @@ use crate::hotkeys::HotkeyManager;
 use crate::overlay::OverlayCoordinator;
 
 pub const DOWNLOADS_SUBFOLDER: &str = "NewPic";
+type BoundaryCandidateCache = Option<(u64, HashMap<String, Vec<BoundaryCandidate>>)>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppPaths {
@@ -311,6 +316,7 @@ pub struct AppState {
     pub autostart: Mutex<AutostartStatus>,
     pub log: Mutex<DiagnosticLog>,
     pub overlay: Mutex<OverlayCoordinator>,
+    boundary_cache: Mutex<BoundaryCandidateCache>,
     provider: Box<dyn CaptureProvider>,
     clipboard: Box<dyn ImageClipboard + Send + Sync>,
     capture_gate: CaptureGate,
@@ -334,6 +340,7 @@ impl AppState {
             autostart: Mutex::new(AutostartStatus::Unknown),
             log: Mutex::new(DiagnosticLog::default()),
             overlay: Mutex::new(OverlayCoordinator::new()),
+            boundary_cache: Mutex::new(None),
             provider,
             clipboard,
             capture_gate: CaptureGate::default(),
@@ -374,6 +381,62 @@ impl AppState {
         self.provider
             .capture(CaptureRequest::new(source, options))
             .map_err(|error| error.to_string())
+    }
+
+    pub fn boundary_candidates_for_display(
+        &self,
+        session_id: u64,
+        display: &Display,
+    ) -> Vec<BoundaryCandidate> {
+        if !self.settings().boundary_assist.enabled {
+            return Vec::new();
+        }
+        {
+            let cache = lock(&self.boundary_cache);
+            if let Some((cached_session, candidates)) = cache.as_ref() {
+                if *cached_session == session_id {
+                    if let Some(found) = candidates.get(display.id().as_str()) {
+                        return found.clone();
+                    }
+                }
+            }
+        }
+        let request = CaptureRequest::new(
+            CaptureSource::Display(display.id().clone()),
+            CaptureOptions::default().with_include_pointer(false),
+        );
+        let image = match self.provider.capture(request) {
+            Ok(image) => image,
+            Err(error) => {
+                self.record(
+                    EventLevel::Warning,
+                    format!("smart boundary snapshot unavailable: {error}"),
+                );
+                return Vec::new();
+            }
+        };
+        let candidates = match detect_rectangular_boundaries(
+            &image,
+            display,
+            BoundaryDetectionConfig::default(),
+        ) {
+            Ok(candidates) => candidates,
+            Err(error) => {
+                self.record(
+                    EventLevel::Warning,
+                    format!("smart boundary detection unavailable: {error}"),
+                );
+                Vec::new()
+            }
+        };
+        let mut cache = lock(&self.boundary_cache);
+        if cache.as_ref().map(|(cached_session, _)| *cached_session) != Some(session_id) {
+            *cache = Some((session_id, HashMap::new()));
+        }
+        if let Some((_, by_display)) = cache.as_mut() {
+            by_display.insert(display.id().as_str().to_owned(), candidates.clone());
+        }
+        candidates
     }
 
     pub fn deliver(&self, image: &CapturedImage) -> Result<DeliveryReport, DeliveryError> {

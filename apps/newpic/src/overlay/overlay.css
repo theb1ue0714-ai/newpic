@@ -43,6 +43,18 @@ body,
   pointer-events: auto;
 }
 
+.boundary-hint {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed rgba(96, 165, 250, 0.95);
+  background: rgba(37, 99, 235, 0.025);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boundary-hint,
+  .selection-cutout { transition: none; }
+}
+
 .fixed-move-surface {
   position: absolute;
   inset: 0;

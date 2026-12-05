@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import {
   calculateFixedRect,
@@ -12,6 +12,7 @@ import {
   type Rect,
   type ResizeHandle,
 } from './selection';
+import { rankCandidateAtPoint, snapFreeRect, type Point } from './snapping';
 import './overlay.css';
 
 interface OverlayInfo {
@@ -31,6 +32,8 @@ interface OverlayInfo {
   scale_factor: number;
   active_display: boolean;
   initial_rect?: Rect;
+  snap_enabled?: boolean;
+  snap_candidates?: Rect[];
 }
 
 const RESIZE_HANDLES: ReadonlyArray<ResizeHandle> = [
@@ -109,6 +112,10 @@ function pointerTarget(element: EventTarget | null): 'rect' | ResizeHandle | und
 export function Overlay() {
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerId = useRef<number | null>(null);
+  const [snapCandidates, setSnapCandidates] = useState<Rect[]>([]);
+  const [snapEnabled, setSnapEnabled] = useState(false);
+  const [snapDisabled, setSnapDisabled] = useState(false);
+  const [hoverPoint, setHoverPoint] = useState<Point | null>(null);
   const [state, dispatch] = useReducer(
     selectionReducer,
     {
@@ -139,6 +146,8 @@ export function Overlay() {
           height: info.display_bounds.height,
           scaleFactor: info.scale_factor || 1,
         };
+        setSnapEnabled(info.snap_enabled === true && info.request.mode === 'free_region');
+        setSnapCandidates((info.snap_candidates ?? []).map(rect => physicalToLogical(rect, displayBounds)));
         dispatch({
           type: 'LOAD_OVERLAY',
           mode: info.request.mode,
@@ -188,12 +197,14 @@ export function Overlay() {
         return;
       }
       event.currentTarget.setPointerCapture(event.pointerId);
+      setHoverPoint({ x: event.clientX, y: event.clientY });
       activePointerId.current = event.pointerId;
       dispatch({
         type: 'POINTER_DOWN',
         point: { x: event.clientX, y: event.clientY },
         target,
       });
+      setHoverPoint({ x: event.clientX, y: event.clientY });
     },
     [state.activeDisplay, state.mode, state.ready]
   );
@@ -269,6 +280,7 @@ export function Overlay() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Alt') setSnapDisabled(true);
       if (event.key === 'Escape') {
         event.preventDefault();
         releaseActivePointer();
@@ -289,8 +301,15 @@ export function Overlay() {
         dispatch({ type: 'CONFIRM' });
       }
     };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Alt') setSnapDisabled(false);
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
   }, [releaseActivePointer, state.activeDisplay, state.mode, state.ready]);
 
   useEffect(() => {
@@ -300,8 +319,11 @@ export function Overlay() {
       (state.status === 'completed' || state.status === 'confirming') &&
       state.lastCompletedRegion
     ) {
+      const completedRect = state.mode === 'free_region' && snapEnabled
+        ? snapFreeRect(state.lastCompletedRegion, snapCandidates, 8, snapDisabled, state.currentPoint ?? undefined).rect
+        : state.lastCompletedRegion;
       const physicalRect = logicalToPhysical(
-        state.lastCompletedRegion,
+        completedRect,
         state.displayBounds
       );
       invoke('complete_selection', { rect: physicalRect }).catch((error) => {
@@ -313,11 +335,21 @@ export function Overlay() {
     state.activeDisplay,
     state.displayBounds,
     state.lastCompletedRegion,
+    state.currentPoint,
+    state.mode,
     state.ready,
     state.status,
+    snapCandidates,
+    snapDisabled,
+    snapEnabled,
   ]);
 
-  const currentRect = state.currentRect;
+  const currentRect = state.currentRect && state.mode === 'free_region' && snapEnabled
+    ? snapFreeRect(state.currentRect, snapCandidates, 8, snapDisabled, state.currentPoint ?? undefined).rect
+    : state.currentRect;
+  const hintRect = !currentRect && hoverPoint && snapEnabled && !snapDisabled
+    ? rankCandidateAtPoint(hoverPoint, snapCandidates)
+    : undefined;
   const badgePosition = currentRect
     ? dimensionBadgePosition(currentRect, state.displayBounds)
     : null;
@@ -341,9 +373,13 @@ export function Overlay() {
         <div className="overlay-instruction">
           {state.mode === 'fixed_size'
             ? '드래그하여 이동 · 모서리/테두리로 크기 조절 · Enter 캡처 · Esc 취소'
-            : '마우스를 드래그하여 영역을 선택하세요 · Esc 취소'}
+            : snapEnabled ? '드래그하여 선택 · Alt 원본 영역 · Esc 취소' : '마우스를 드래그하여 영역을 선택하세요 · Esc 취소'}
         </div>
       ) : null}
+
+      {hintRect && (
+        <div className="boundary-hint" data-testid="boundary-hint" style={{ left: hintRect.x, top: hintRect.y, width: hintRect.width, height: hintRect.height }} />
+      )}
 
       {currentRect && badgePosition && (
         <>

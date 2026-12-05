@@ -43,6 +43,8 @@ pub struct OverlayInfo {
     pub scale_factor: f64,
     pub active_display: bool,
     pub initial_rect: Option<PhysicalRectDto>,
+    pub snap_enabled: bool,
+    pub snap_candidates: Vec<PhysicalRectDto>,
 }
 
 #[derive(Debug, Default)]
@@ -338,6 +340,8 @@ pub fn overlay_info_for_label(
         scale_factor: display.scale_factor().get(),
         active_display,
         initial_rect: active_display.then_some(request.initial_rect).flatten(),
+        snap_enabled: false,
+        snap_candidates: Vec::new(),
     })
 }
 

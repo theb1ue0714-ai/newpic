@@ -87,6 +87,51 @@ describe('capture overlay', () => {
     expect(screen.getByTestId('dimension-badge')).toHaveTextContent('800 × 600');
   });
 
+  it('snaps F7 drag edges to native boundary candidates', async () => {
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === 'get_overlay_info') return {
+        ...fixedOverlayInfo,
+        request: { action: 'region', mode: 'free_region' },
+        snap_enabled: true,
+        snap_candidates: [{ x: -2360, y: 480, width: 800, height: 600 }],
+      };
+      return undefined;
+    });
+    render(<Overlay />);
+    const container = screen.getByTestId('overlay-container');
+    installPointerCapture(container);
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('overlay_ready'));
+    fireEvent.pointerDown(container, { button: 0, pointerId: 21, clientX: 103, clientY: 147 });
+    fireEvent.pointerMove(container, { pointerId: 21, clientX: 497, clientY: 453 });
+    fireEvent.pointerUp(container, { button: 0, pointerId: 21, clientX: 497, clientY: 453 });
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('complete_selection', {
+      rect: { x: -2360, y: 480, width: 800, height: 600 },
+    }));
+  });
+
+  it('keeps exact raw F7 geometry while Alt is held', async () => {
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === 'get_overlay_info') return {
+        ...fixedOverlayInfo,
+        request: { action: 'region', mode: 'free_region' },
+        snap_enabled: true,
+        snap_candidates: [{ x: -2360, y: 480, width: 800, height: 600 }],
+      };
+      return undefined;
+    });
+    render(<Overlay />);
+    const container = screen.getByTestId('overlay-container');
+    installPointerCapture(container);
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('overlay_ready'));
+    fireEvent.keyDown(window, { key: 'Alt' });
+    fireEvent.pointerDown(container, { button: 0, pointerId: 22, clientX: 103, clientY: 147 });
+    fireEvent.pointerMove(container, { pointerId: 22, clientX: 497, clientY: 453 });
+    fireEvent.pointerUp(container, { button: 0, pointerId: 22, clientX: 497, clientY: 453 });
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('complete_selection', {
+      rect: { x: -2354, y: 474, width: 788, height: 612 },
+    }));
+  });
+
   it('exposes named keyboard-operable controls and targets a real east resize', async () => {
     render(<Overlay />);
     const container = screen.getByTestId('overlay-container');

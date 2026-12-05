@@ -6,12 +6,13 @@ import { App } from "./App";
 import type { Diagnostics, Settings } from "./api/newpic";
 
 const settings: Settings = {
-  schema_version: 2,
+  schema_version: 3,
   autostart: true,
   run_in_tray: true,
   success_notifications: true,
   language: "korean",
   include_pointer: false,
+  boundary_assist: { enabled: true },
   open_editor_after_capture: false,
   check_updates: false,
   save: { enabled: true, directory: "downloads_new_pic", format: "png", jpeg_quality: 90 },

@@ -5,10 +5,57 @@ use newpic_platform::capture::{
     CaptureError, CaptureFallback, CaptureProvenance, CaptureScaleMetadata, CapturedImage,
 };
 use newpic_platform::geometry::{
-    intersections_with_displays, Display, DisplayId, DisplayOrientation, LogicalPoint,
-    PhysicalPoint, PhysicalRect, PhysicalSize, SavedFixedRegion, SavedRegion, SavedRegionDecision,
-    SavedRegionInvalidation, ScaleFactor,
+    intersections_with_displays, normalize_boundary_candidates, BoundaryCandidate, Display,
+    DisplayId, DisplayOrientation, LogicalPoint, PhysicalPoint, PhysicalRect, PhysicalSize,
+    SavedFixedRegion, SavedRegion, SavedRegionDecision, SavedRegionInvalidation, ScaleFactor,
 };
+
+#[test]
+fn boundary_candidates_validate_display_score_and_stable_order() {
+    let screen = primary_display("main", 0, 0, 1920, 1080, 1.0);
+    let tight =
+        BoundaryCandidate::new(PhysicalRect::new(200, 120, 300, 200).unwrap(), &screen, 900)
+            .unwrap();
+    let wide = BoundaryCandidate::new(PhysicalRect::new(100, 80, 800, 500).unwrap(), &screen, 900)
+        .unwrap();
+    assert!(
+        BoundaryCandidate::new(PhysicalRect::new(1900, 20, 100, 100).unwrap(), &screen, 500)
+            .is_err()
+    );
+    assert!(
+        BoundaryCandidate::new(PhysicalRect::new(1, 1, 10, 10).unwrap(), &screen, 1001).is_err()
+    );
+
+    let normalized = normalize_boundary_candidates(&screen, [wide, tight, tight], 8).unwrap();
+    assert_eq!(normalized.len(), 2);
+    assert_eq!(normalized[0].rect(), tight.rect());
+    assert_eq!(normalized[0].score_millis(), 900);
+}
+
+#[test]
+fn boundary_candidates_preserve_negative_origins_and_limit_results() {
+    let screen = primary_display("left", -1920, -200, 1920, 1080, 1.25);
+    let candidates = [
+        BoundaryCandidate::new(
+            PhysicalRect::new(-1800, -100, 300, 200).unwrap(),
+            &screen,
+            700,
+        )
+        .unwrap(),
+        BoundaryCandidate::new(
+            PhysicalRect::new(-1200, 20, 400, 240).unwrap(),
+            &screen,
+            600,
+        )
+        .unwrap(),
+    ];
+    let normalized = normalize_boundary_candidates(&screen, candidates, 1).unwrap();
+    assert_eq!(normalized.len(), 1);
+    assert_eq!(
+        normalized[0].rect().origin(),
+        PhysicalPoint::new(-1800, -100)
+    );
+}
 
 fn display(id: &str, x: i32, y: i32, width: u32, height: u32, scale: f64) -> Display {
     Display::new(

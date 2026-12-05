@@ -19,7 +19,7 @@ use newpic_platform::geometry::{
 fn default_preset_matches_every_approved_design_value() {
     let value = Settings::default();
 
-    assert_eq!(value.schema_version, 2);
+    assert_eq!(value.schema_version, 3);
     assert_eq!(value.schema_version, CURRENT_SCHEMA_VERSION);
     assert!(value.autostart);
     assert!(value.run_in_tray);
@@ -44,6 +44,14 @@ fn default_preset_matches_every_approved_design_value() {
 }
 
 #[test]
+fn schema_two_migrates_with_boundary_assist_enabled() {
+    let legacy = include_str!("fixtures/settings-schema-2.json");
+    let migrated = migrate_json(legacy).unwrap();
+    assert_eq!(migrated.schema_version, 3);
+    assert!(migrated.boundary_assist.enabled);
+}
+
+#[test]
 fn current_settings_are_serializable_and_round_trip_without_loss() {
     let settings = Settings::default();
 
@@ -51,7 +59,7 @@ fn current_settings_are_serializable_and_round_trip_without_loss() {
     let decoded: Settings = serde_json::from_str(&json).expect("settings deserialize");
 
     assert_eq!(decoded, settings);
-    assert!(json.contains("\"schema_version\": 2"));
+    assert!(json.contains("\"schema_version\": 3"));
 }
 
 #[test]
@@ -453,7 +461,7 @@ fn current_schema_load_is_read_only_and_preserves_unknown_fields() {
 fn future_schema_is_preserved_without_save_or_backup() {
     let temp = tempfile::tempdir().expect("temporary directory");
     let path = temp.path().join("settings.json");
-    let original = r#"{"schema_version":3,"future":"untouched"}"#;
+    let original = r#"{"schema_version":4,"future":"untouched"}"#;
     fs::write(&path, original).expect("write future settings");
 
     let result = load_or_recover(&JsonFileSettingsRepository::new(&path));
@@ -461,7 +469,7 @@ fn future_schema_is_preserved_without_save_or_backup() {
     assert!(matches!(
         result,
         Err(LoadSettingsError::Migration(
-            SettingsMigrationError::UnsupportedSchema(3)
+            SettingsMigrationError::UnsupportedSchema(4)
         ))
     ));
     assert_eq!(
@@ -485,7 +493,7 @@ fn schema_zero_is_persisted_only_after_successful_migration() {
     assert_eq!(read_settings(&path), outcome.settings);
     assert!(fs::read_to_string(&path)
         .expect("read migrated settings")
-        .contains("\"schema_version\": 2"));
+        .contains("\"schema_version\": 3"));
 }
 
 #[test]

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NewPic Smart Boundary Synthetic Fixture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; color: #f4f4f6; background: #07080a; font: 16px system-ui; }
+    main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    section { min-height: 280px; padding: 20px; border: 2px solid #434345; background: #101111; }
+    .nested { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+    .card { min-height: 96px; padding: 14px; border: 1px solid #6a6b6c; background: #17191f; }
+    .subtle { border-color: #242728; background: #0d0d0d; }
+    .shadow { border: 0; box-shadow: 0 0 0 1px #ffffff26, 0 16px 30px #0008; }
+    .gradient { background: linear-gradient(135deg, #111827, #2563eb 45%, #0d0d0d); }
+    .partial { width: calc(100% + 54px); transform: translateX(28px); }
+    button { padding: 10px 18px; border: 1px solid #fff; border-radius: 8px; background: transparent; color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <section><h1>Nested blocks</h1><div class="nested"><div class="card">A</div><div class="card subtle">B</div><div class="card shadow">C</div><button type="button">Synthetic action</button></div></section>
+    <section class="gradient"><h2>Image-like gradient</h2><p>Rectangular layout with noisy visual content.</p></section>
+    <section class="partial"><h2>Partial block</h2><div class="card">Extends beyond its parent.</div></section>
+    <section><h2>Empty canvas</h2></section>
+  </main>
+</body>
+</html>

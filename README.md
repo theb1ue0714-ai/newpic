@@ -8,7 +8,7 @@ and a TypeScript settings interface.
 
 Phase 1 targets a dependable capture workflow:
 
-- configurable F7 region capture
+- configurable F7 region capture with optional Smart Boundary Assist; hold Alt for exact raw selection
 - configurable F8 repeat-last-region capture
 - configurable F9 reusable-region capture: 800×600 only on first use, then
   move or resize the saved position and size and press Enter to capture and persist it
@@ -78,6 +78,11 @@ Phase 1 has no telemetry. Screenshots and clipboard data remain local unless a
 future sharing feature is separately designed and enabled. Diagnostic logs
 contain operational metadata only and must never contain captured pixels or
 clipboard contents.
+
+Smart Boundary Assist analyzes a transient pre-overlay display frame locally
+and passes only validated rectangle coordinates to the overlay. It stores no
+frame, thumbnail, window title, control text, or candidate list. Unsupported
+or failed detection falls back to the normal F7 selector.
 
 ## Project documents
 

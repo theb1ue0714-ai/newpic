@@ -1,3 +1,4 @@
+pub mod boundary;
 pub mod image_output;
 pub mod naming;
 pub mod pipeline;

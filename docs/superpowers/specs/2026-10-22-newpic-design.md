@@ -3,6 +3,7 @@
 **Status:** Approved design  
 **Date:** 2026-10-22  
 **Revised:** 2026-10-23 — persistent movable and resizable F9 region
+**Revised:** 2026-12-05 — clean-room Smart Boundary Assist for F7
 **Working name:** NewPic  
 **Target repository:** `/data/mysite/rea`
 
@@ -29,7 +30,7 @@ The product will be delivered in stages. Phase 1 provides reliable capture, auto
 
 ### 3.1 Capture shortcuts
 
-- **F7 — Region capture:** display a translucent selection overlay over the virtual desktop. Dragging selects the capture rectangle. Escape cancels without writing a file or changing the stored last region.
+- **F7 — Region capture:** display a translucent selection overlay over the virtual desktop. Dragging selects the capture rectangle. When Smart Boundary Assist is enabled and supported, NewPic may preview rectangular visual blocks and move each selection edge by at most eight logical pixels to a nearby detected boundary. A click or drag shorter than four logical pixels selects the highlighted candidate. Holding Alt temporarily disables all assistance and preserves the exact raw rectangle. Detection failure, timeout, an empty candidate set, or an unsupported backend falls back to the unassisted selector. Pointer-up still completes F7 immediately. Escape cancels without writing a file or changing the stored last region.
 - **F8 — Repeat last region:** immediately capture the most recently completed region. If no valid region exists, or the saved rectangle no longer intersects an attached display, open the F7 selection overlay instead.
 - **F9 — Reusable positioned region:** display the most recently confirmed F9 rectangle at its saved physical position and size. On first use, show an 800×600 rectangle centered on the primary display. Dragging inside the rectangle moves it; dragging any edge or corner resizes it. Pointer movement and ordinary clicks never capture. Enter captures the displayed rectangle and atomically persists its position, size, display topology, and scale metadata for the next F9 invocation and future application launches. Escape cancels without writing a file or changing the previously saved F9 rectangle.
 - **F10 — Active window:** capture the content area of the foreground window when the platform exposes it. If content-only bounds are unavailable, capture the complete window bounds and notify the user that the fallback was used.
@@ -143,6 +144,7 @@ The settings window contains these sections:
 
 1. **General:** login startup, tray behavior, notifications, and language.
 2. **Capture:** pointer inclusion, the saved F9 dimensions, and multi-monitor behavior. Dimensions entered in Settings update the saved F9 size while retaining a valid stored position where possible.
+   Capture also exposes a **Smart Boundary Assist** switch. It defaults on after migration, never blocks raw F7 capture, and explains the temporary Alt bypass.
 3. **Save:** destination, PNG/JPEG, JPEG quality, automatic save, and clipboard output.
 4. **Filename:** `%c` sequence token, optional date/time and machine tokens, minimum sequence width, and a live preview.
 5. **Shortcuts:** per-action shortcut editing with conflict and registration status.
@@ -183,6 +185,7 @@ The visual treatment should be compact, calm, and utility-oriented. It must use 
 - Platform integration tests cover shortcut lifecycle, clipboard fidelity, autostart registration, PNG dimensions, and permission-state reporting.
 - UI tests cover default values, validation messages, live filename preview, diagnostics, and preset reapplication.
 - Reducer tests cover F9 movement with pointer offset, all four edges and four corners, minimum size, display-edge clamping, Enter-only confirmation, and Escape restoration.
+- F7 snapping tests cover hover candidates, click/short-drag selection, deterministic nested-candidate ranking, four independently snapping edges, Alt bypass, mixed-DPI conversion, timeout fallback, and exact raw selection when disabled.
 - Settings and coordinator tests cover atomic F9 geometry persistence, restart restoration, schema migration, F8/F9 state separation, and monitor-topology fallback.
 - CI builds and tests on Windows, macOS, and Ubuntu.
 

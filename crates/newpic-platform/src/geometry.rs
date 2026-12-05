@@ -137,6 +137,68 @@ impl PhysicalRect {
     }
 }
 
+/// A validated rectangular visual boundary discovered for one display.
+/// Scores are normalized to 0..=1000 so platform implementations never
+/// expose detector-specific confidence values to the overlay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoundaryCandidate {
+    rect: PhysicalRect,
+    score_millis: u16,
+}
+
+impl BoundaryCandidate {
+    pub fn new(
+        rect: PhysicalRect,
+        display: &Display,
+        score_millis: u16,
+    ) -> Result<Self, GeometryError> {
+        if score_millis > 1000 {
+            return Err(GeometryError::InvalidBoundaryScore(score_millis));
+        }
+        if rect.intersection(display.bounds()) != Some(rect) {
+            return Err(GeometryError::BoundaryOutsideDisplay);
+        }
+        Ok(Self { rect, score_millis })
+    }
+
+    pub const fn rect(self) -> PhysicalRect {
+        self.rect
+    }
+
+    pub const fn score_millis(self) -> u16 {
+        self.score_millis
+    }
+}
+
+pub fn normalize_boundary_candidates(
+    display: &Display,
+    candidates: impl IntoIterator<Item = BoundaryCandidate>,
+    limit: usize,
+) -> Result<Vec<BoundaryCandidate>, GeometryError> {
+    let mut result = Vec::new();
+    for candidate in candidates {
+        let validated = BoundaryCandidate::new(candidate.rect, display, candidate.score_millis)?;
+        if !result
+            .iter()
+            .any(|existing: &BoundaryCandidate| existing.rect == validated.rect)
+        {
+            result.push(validated);
+        }
+    }
+    result.sort_by_key(|candidate| {
+        (
+            std::cmp::Reverse(candidate.score_millis),
+            u64::from(candidate.rect.size().width()) * u64::from(candidate.rect.size().height()),
+            candidate.rect.origin().x,
+            candidate.rect.origin().y,
+            candidate.rect.size().width(),
+            candidate.rect.size().height(),
+        )
+    });
+    result.truncate(limit);
+    Ok(result)
+}
+
 fn validate_extent(x: i32, y: i32, size: PhysicalSize) -> Result<(), GeometryError> {
     let maximum_exclusive = i64::from(i32::MAX) + 1;
     let right = i64::from(x) + i64::from(size.width());
@@ -871,4 +933,8 @@ pub enum GeometryError {
     MultiplePrimaryDisplays,
     #[error("display was not found: {0:?}")]
     DisplayNotFound(DisplayId),
+    #[error("boundary candidate is outside its display")]
+    BoundaryOutsideDisplay,
+    #[error("boundary score must be between 0 and 1000, got {0}")]
+    InvalidBoundaryScore(u16),
 }
