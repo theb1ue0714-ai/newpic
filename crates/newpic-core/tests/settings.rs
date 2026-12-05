@@ -873,6 +873,7 @@ fn backup_files(directory: &Path) -> Vec<std::path::PathBuf> {
     directory_entries(directory, ".corrupt")
 }
 
+#[cfg(unix)]
 fn temporary_settings_files(directory: &Path) -> Vec<std::path::PathBuf> {
     directory_entries(directory, ".newpic-settings-")
 }
@@ -899,6 +900,7 @@ fn make_writable(path: &Path) {
 }
 
 #[cfg(not(unix))]
+#[allow(clippy::permissions_set_readonly_false)]
 fn make_writable(path: &Path) {
     let mut permissions = fs::metadata(path).expect("settings metadata").permissions();
     permissions.set_readonly(false);
